@@ -1,0 +1,649 @@
+<!doctype html><meta charset="utf-8">
+<title>aka-read</title>
+<style>html,body{background:#000;color:#e8e8e8}html{scrollbar-gutter:stable}</style>
+<style>
+:root{--bg:#000;--fg:#e8e8e8;--muted:#888;--muter:rgba(255,255,255,.25);
+      --line:rgba(255,255,255,.09);--card:rgba(255,255,255,.02);--sel:rgba(255,255,255,.09);
+      /* NO COLOUR IN THE DATA. An orange tick on a black reading surface shouts, and a page
+         that shouts in five places is a page with no hierarchy. Chrysalis says borders rather
+         than fills and lets typography do the work, so the scale here is white at four
+         opacities and the only emphasis is weight and position. */
+      --accent:#e8e8e8;
+      --serif:Georgia,'Times New Roman',serif;--sans:system-ui,-apple-system,sans-serif}
+*{box-sizing:border-box;min-width:0}
+*{scrollbar-width:thin;scrollbar-color:#3a3a3a #0b0b0b}
+::-webkit-scrollbar{width:7px;height:7px}
+::-webkit-scrollbar-track{background:#0b0b0b}
+::-webkit-scrollbar-thumb{background:#333}
+body{margin:0;font-family:var(--sans);font-size:14px;line-height:1.6}
+header{display:flex;align-items:center;gap:12px;padding:11px 18px;border-bottom:1px solid var(--line);
+  position:sticky;top:0;background:var(--bg);z-index:9;flex-wrap:nowrap;overflow-x:clip}
+h1{font-family:var(--serif);font-weight:400;font-size:18px;margin:0;white-space:nowrap}
+input{background:#0b0b0b;color:var(--fg);border:1px solid var(--line);font:inherit;
+  padding:6px 10px;width:300px;flex:0 0 auto}
+input:focus{outline:none;border-color:rgba(255,255,255,.3)}
+.act{background:transparent;border:1px solid var(--line);color:var(--muted);font:inherit;
+  padding:5px 11px;cursor:pointer;white-space:nowrap;flex:0 0 auto}
+.act:hover{color:var(--fg);border-color:rgba(255,255,255,.3)}
+.act.on{color:var(--fg);background:var(--sel)}
+main{display:grid;grid-template-columns:250px minmax(0,1fr) 270px;height:calc(100vh - 47px)}
+nav,aside{overflow-y:auto;overflow-x:clip;border-right:1px solid var(--line);padding:12px 0}
+aside{border-right:none;border-left:1px solid var(--line)}
+#body{overflow-y:auto;padding:26px 40px 120px}
+/* THE SESSION LIST WAS CROWDED because every row carried a date, a title, a byte count, a hash
+   and three counters, so nothing in it was findable. Dates are a DAY HEADING now, said once, and
+   a row carries its title and one quiet mark. The counters live on the digest, where they mean
+   something, rather than on every line of a list you scan. */
+.day{padding:16px 14px 5px;color:var(--muter);font-size:10px;letter-spacing:.08em}
+.day:first-child{padding-top:6px}
+.srow{padding:5px 14px 5px 13px;cursor:pointer;color:var(--muted);font-size:12px;line-height:1.45;
+  border-left:1px solid transparent;display:flex;gap:8px;align-items:baseline}
+.srow:hover{color:var(--fg);border-left-color:var(--line)}
+.srow.on{color:var(--fg);border-left-color:var(--fg);background:var(--sel)}
+.srow .t{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.srow .m{color:var(--muter);font-size:10px;flex:0 0 auto}
+.srow .m.re{color:var(--fg)}
+.lbl{padding:4px 14px 8px;color:var(--muter);font-size:10px;letter-spacing:.06em}
+/* THE OUTLINE IS HIS OWN PROMPTS. That is the spine of any session: the assistant's text is the
+   body and the tool calls are apparatus. An outline built from anything else is unusable. */
+.orow{padding:6px 14px;cursor:pointer;color:var(--muter);font-size:11px;line-height:1.45;
+  border-left:2px solid transparent}
+.orow:hover{color:var(--fg)}
+.orow.here{color:var(--fg);border-left-color:var(--fg)}
+.turn{max-width:760px;margin:0 auto 30px;scroll-margin-top:70px}
+.turn.user{border-left:2px solid var(--fg);padding-left:18px}
+.turn.run{margin-bottom:10px;opacity:.55}
+.turn.run:hover{opacity:1}
+/* THE HEADER ANSWERS "what was this session" before you read a word of it. Derived, not
+   summarised by a model: the opening ask, the subjects that actually recur, and the last thing
+   asked, which is almost always where it was left. */
+.shead{max-width:760px;margin:0 auto 34px;padding-bottom:20px;border-bottom:1px solid var(--line)}
+.shead .op{font-family:var(--serif);font-size:19px;color:var(--fg);line-height:1.4}
+.shead .subs{margin-top:12px;display:flex;flex-wrap:wrap;gap:6px 10px}
+.shead .subs span{font-size:11px;color:var(--muter);border:1px solid var(--line);padding:1px 7px}
+.shead .last{margin-top:12px;color:var(--muted);font-size:12px;line-height:1.5}
+.shead .last b{color:var(--muter);font-weight:400}
+.who{color:var(--muter);font-size:10px;letter-spacing:.06em;margin-bottom:7px;
+  display:flex;gap:10px;align-items:baseline}
+.who .q{margin-left:auto;cursor:pointer;color:var(--muter)}
+.who .q:hover{color:var(--fg);text-decoration:underline}
+.txt{white-space:pre-wrap;word-break:break-word}
+.txt b.h{display:block;font-family:var(--serif);font-size:17px;color:var(--fg);
+  font-weight:400;margin:16px 0 4px}
+.turn.user .txt b.h{font-size:16px}
+.txt b{color:var(--fg);font-weight:600}
+.txt i{font-style:italic}
+.txt code{font-family:ui-monospace,monospace;font-size:.9em;color:var(--fg);
+  background:rgba(255,255,255,.06);padding:1px 4px}
+.turn.user .txt{color:var(--fg);font-family:var(--serif);font-size:16px}
+.turn.assistant .txt{color:#cfcfcf}
+/* APPARATUS FOLDS SHUT. A tool call is not reading matter and it is 90 per cent of the bytes. */
+.tools{margin-top:10px}
+.tools>summary{cursor:pointer;color:var(--muter);font-size:11px;list-style:none}
+.tools>summary::-webkit-details-marker{display:none}
+.tools>summary:hover{color:var(--fg)}
+.tool{border-left:1px solid var(--line);padding:5px 0 5px 12px;margin-top:7px;
+  color:var(--muter);font-family:ui-monospace,monospace;font-size:11px;white-space:pre-wrap;
+  word-break:break-all;max-height:190px;overflow:auto}
+mark{background:rgba(255,255,255,.15);color:#fff}
+mark.here{background:#e8e8e8;color:#000}
+#find{display:none;position:fixed;top:56px;right:18px;z-index:40;align-items:center;gap:0;
+  background:#0b0b0b;border:1px solid rgba(255,255,255,.22);box-shadow:0 18px 40px rgba(0,0,0,.75)}
+body.finding #find{display:flex}
+#find input{border:none;background:transparent;width:236px;padding:8px 11px}
+#find input:focus{outline:none}
+#findn{color:var(--muter);font-size:11px;padding:0 10px;white-space:nowrap;min-width:66px;
+  text-align:right}
+.fbtn{background:transparent;border:none;border-left:1px solid var(--line);color:var(--muted);
+  font:inherit;font-size:13px;padding:7px 11px;cursor:pointer;line-height:1}
+.fbtn:hover{color:var(--fg)}
+/* THE MAP. Brackish rather than Obsidian: no rainbow, no bouncing physics, no decorative
+   clustering. A node is a subject and its size is how many sessions carried it; an edge is how
+   often two subjects appeared in the same session. Laid out on a circle in frequency order, so
+   the position MEANS something and the picture is the same every time you open it. A graph that
+   rearranges itself on load is a toy; a graph you can point at twice is a tool. */
+#map{display:block;margin:0 auto 26px}
+#map line{stroke:rgba(255,255,255,.13)}
+#map line.hot{stroke:rgba(255,255,255,.42)}
+#map circle{fill:#0b0b0b;stroke:rgba(255,255,255,.30)}
+#map circle.on{fill:#e8e8e8;stroke:#e8e8e8}
+#map text{fill:var(--muter);font-size:10px;font-family:var(--sans)}
+#map text.on{fill:var(--fg)}
+#map g{cursor:pointer}
+.loops{max-width:820px;margin:0 auto}
+.loop{display:grid;grid-template-columns:150px 1fr 52px;gap:12px;align-items:center;
+  padding:6px 0;border-bottom:1px solid var(--line);font-size:12px}
+.loop .bar{height:3px;background:rgba(255,255,255,.30)}
+.loop .n{color:var(--muter);text-align:right;font-size:11px}
+.note{max-width:820px;margin:0 auto 22px;color:var(--muted);font-size:12px;line-height:1.6}
+.hit{padding:9px 14px;border-bottom:1px solid var(--line);cursor:pointer;font-size:11px;color:var(--muted)}
+.hit:hover{color:var(--fg)}
+.hit b{color:var(--fg);font-weight:400}
+#qbox{padding:12px 14px;font-size:11px;color:var(--muted);white-space:pre-wrap;
+  border-top:1px solid var(--line);margin-top:10px}
+.empty{color:var(--muter);padding:40px;text-align:center}
+/* THE SEARCH POPOUT. Searching used to replace the page you were reading, which destroys the one
+   thing this app is for: keeping your place while you look something up. It is house chrome for
+   the same reason the find bar is: a native dropdown is a white box on a black page. */
+#pop{display:none;position:fixed;z-index:35;background:#000;border:1px solid rgba(255,255,255,.22);
+  max-height:66vh;overflow-y:auto;box-shadow:0 0 0 1px #000,0 18px 44px rgba(0,0,0,.9)}
+body.popping #pop{display:block}
+#pop .phead{padding:7px 13px;border-bottom:1px solid var(--line);color:var(--muter);
+  font-size:10px;letter-spacing:.06em;position:sticky;top:0;background:#000;
+  display:flex;justify-content:space-between;gap:12px}
+#pop .hit{border-bottom:1px solid var(--line)}
+#pop .hit:last-child{border-bottom:none}
+/* THE OVERVIEW. Cards, because a count is not an insight: an insight is a count plus the thing
+   you would do about it, so every row ends in an action. */
+.wrap{max-width:880px;margin:0 auto}
+/* Restraint: the numbers are large because they are the subject, the words under them are small
+   and in sentence case because they are only labels. No boxes, one hairline. */
+.tot{display:flex;gap:30px;padding:2px 0 16px;border-bottom:1px solid var(--line);
+  margin-bottom:20px;flex-wrap:wrap;align-items:baseline}
+.tot b{font-family:var(--serif);font-size:19px;font-weight:400;letter-spacing:-.01em}
+.tot span{color:var(--muter);font-size:11px;margin-left:7px}
+.tot .hot b{color:var(--fg)}
+.sect{display:flex;align-items:baseline;gap:12px;margin:26px 0 2px}
+.sect h3{font-family:var(--serif);font-weight:400;font-size:15px;margin:0}
+.sect p{margin:0;color:var(--muter);font-size:11px;flex:1}
+.card{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:18px;align-items:baseline;
+  padding:8px 0;border-bottom:1px solid var(--line)}
+.card .h{font-size:13px;line-height:1.4}
+.card .h em{font-style:normal;color:var(--muter);font-size:11px;margin-left:7px}
+.card .d{color:var(--muter);font-size:11px;margin-top:2px;line-height:1.45}
+.card .go{border:1px solid var(--line);color:var(--muted);font-size:11px;padding:4px 10px;
+  cursor:pointer;white-space:nowrap}
+.card .go:hover{color:var(--fg);border-color:rgba(255,255,255,.32)}
+/* Sessions over time. Height is turns, the bright overlay is what reached the disk, and the
+   accent tick means that session searched the web for something already written down. */
+#strip{display:block;width:100%;height:104px;margin:2px 0 0}
+#strip rect.t{fill:rgba(255,255,255,.14)}
+#strip rect.w{fill:rgba(255,255,255,.66)}
+#strip rect.hit{fill:rgba(255,255,255,.85)}
+#strip rect.pick{cursor:pointer;fill:transparent}
+#strip rect.pick:hover{fill:rgba(255,255,255,.09)}
+#strip line{stroke:var(--line)}
+.key{display:flex;gap:20px;color:var(--muter);font-size:10.5px;padding:7px 0 0}
+/* Every secondary panel arrives collapsed. The density rule: a new tool must not push the work
+   surface down, so it enters behind a disclosure and only graduates by demoting something. */
+.fold{border-top:1px solid var(--line);margin-top:8px}
+.fold>summary{list-style:none;cursor:pointer;padding:11px 0;color:var(--muted);font-size:11.5px;
+  display:flex;justify-content:space-between;gap:14px}
+.fold>summary::-webkit-details-marker{display:none}
+.fold>summary:hover{color:var(--fg)}
+.fold>summary::after{content:"open";color:var(--muter);font-size:10px}
+.fold[open]>summary::after{content:"close"}
+.fold>div{padding:2px 0 22px}
+.key i{display:inline-block;width:16px;height:3px;margin-right:7px;vertical-align:middle;font-style:normal}
+/* THE DIGEST, the default face of a session. */
+.dg{max-width:860px;margin:0 auto}
+.dg h2{font-family:var(--serif);font-weight:400;font-size:21px;margin:0 0 4px}
+.dg .clock{color:var(--muter);font-size:11px;margin-bottom:24px}
+.dsec{margin:0 0 24px}
+.dsec .lbl2{color:var(--muter);font-size:10px;letter-spacing:.07em;padding-bottom:7px;
+  border-bottom:1px solid var(--line);margin-bottom:9px}
+.dln{padding:6px 0 6px 13px;border-left:1px solid var(--line);cursor:pointer;font-size:12.5px;
+  line-height:1.55;color:var(--fg)}
+.dln:hover{border-left-color:var(--fg);background:rgba(255,255,255,.02)}
+.dln small{color:var(--muter);font-size:10px;margin-left:8px}
+.dfile{font-family:ui-monospace,monospace;font-size:11px;color:var(--muted);padding:3px 0}
+.dfile b{color:var(--fg);font-weight:400}
+.dnone{color:var(--muter);font-size:11px;padding:4px 0 4px 13px}
+</style>
+<header>
+  <h1>aka-read</h1>
+  <input id="q" placeholder="Search every session, three letters or more">
+  <div class="zone" style="display:flex;border:1px solid var(--line);flex:0 0 auto">
+    <button class="act" id="scopeSess" style="border:none;border-right:1px solid var(--line)">This session</button>
+    <button class="act on" id="scopeAll" style="border:none">All</button>
+  </div>
+  <button class="act" id="promptsOnly">My prompts only</button>
+  <button class="act" id="tools">Show apparatus</button>
+  <div class="zone" style="display:flex;border:1px solid var(--line);flex:0 0 auto">
+    <button class="act on" id="vDigest" style="border:none;border-right:1px solid var(--line)">Digest</button>
+    <button class="act" id="vFull" style="border:none">Full</button>
+  </div>
+  <div style="flex:1"></div>
+  <span id="meta" style="color:var(--muter);font-size:11px;white-space:nowrap"></span>
+  <button class="act" id="overview">Overview</button>
+  <button class="act" id="copyQ">Copy queue</button>
+</header>
+<!-- THE FIND BAR TAKES Ctrl+F. The browser's native find is the one piece of chrome that cannot
+     be styled, and it appears in the corner of a black page as a white box, which is exactly the
+     thing the house rule refuses. It also cannot see collapsed apparatus. This one is house
+     chrome, counts every match in the open session, walks them, and opens a folded tool block if
+     the match is inside one. Escape closes it and puts the page back. -->
+<div id="find">
+  <input id="findq" placeholder="Find in this session" autocomplete="off">
+  <span id="findn"></span>
+  <button class="fbtn" id="findprev" title="Previous match, shift+enter">&#8593;</button>
+  <button class="fbtn" id="findnext" title="Next match, enter">&#8595;</button>
+  <button class="fbtn" id="findx" title="Close, escape">&#215;</button>
+</div>
+<div id="pop"></div>
+<main>
+  <nav id="nav"></nav>
+  <div id="body"><div class="empty">Pick a session.</div></div>
+  <aside id="side"></aside>
+</main>
+<script>
+const $=s=>document.querySelector(s);
+let SESS=[],TURNS=[],CUR=null,ONLY=false,TOOLS=false,SCOPE='all';
+const esc=s=>s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+// RENDER THE MARKDOWN, do not print its syntax. A transcript is full of ## headings, **bold** and
+// `code` written to be RENDERED, and showing the marks is showing the reader the plumbing. Kept
+// deliberately tiny: headings, bold, italic, inline code and list bullets, and nothing else,
+// because a full markdown parser on untrusted transcript text is a liability for no gain.
+function md(t){
+  let h=esc(t);
+  h=h.replace(/^#{1,6}\s+(.+)$/gm,'<b class="h">$1</b>');
+  h=h.replace(/`([^`\n]+)`/g,'<code>$1</code>');
+  h=h.replace(/\*\*([^*\n]+)\*\*/g,'<b>$1</b>');
+  h=h.replace(/(^|[^*])\*([^*\n]+)\*(?!\*)/g,'$1<i>$2</i>');
+  h=h.replace(/^\s*[-*]\s+/gm,'\u00b7 ');
+  return h;
+}
+const when=t=>new Date(t*1000).toLocaleString([], {month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});
+
+// Derived from the turns already loaded. No model call, so it is instant and it cannot invent.
+function summary(){
+  if(!TURNS.length)return '';
+  const ps=TURNS.filter(t=>t.prompt);
+  if(!ps.length)return '';
+  const blob=ps.map(t=>t.text.toLowerCase()).join(' ');
+  const subs=(window.VOCAB||[]).map(v=>[v,(blob.match(new RegExp('(?<![a-z0-9])'+v.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?![a-z0-9])','g'))||[]).length])
+    .filter(x=>x[1]>1).sort((a,b)=>b[1]-a[1]).slice(0,10);
+  return `<div class="shead">
+    <div class="op">${esc(ps[0].text.slice(0,220))}</div>
+    ${subs.length?`<div class="subs">${subs.map(x=>`<span>${x[0]} ${x[1]}</span>`).join('')}</div>`:''}
+    <div class="last"><b>Left at:</b> ${esc(ps[ps.length-1].text.slice(0,200))}</div>
+  </div>`;
+}
+
+// The list is grouped by day so a date is said once instead of on every row, and a row carries
+// its title and one mark. Counters live on the digest where they mean something.
+function drawNav(){
+  let out='', day='';
+  for(const s of SESS){
+    const d=new Date(s.mtime*1000);
+    const k=d.toDateString();
+    if(k!==day){day=k;
+      const t=new Date(), y=new Date(Date.now()-864e5);
+      out+=`<div class="day">${k===t.toDateString()?'Today':k===y.toDateString()?'Yesterday':
+        d.toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'})}</div>`;}
+    const re=s.rederived&&s.rederived.length;
+    out+=`<div class="srow" data-s="${s.id}">
+      <span class="t">${esc(s.title||'no subject')}</span>
+      <span class="m ${re?'re':''}">${re?'\u25cf':(s.wrote?s.wrote:'')}</span></div>`;
+  }
+  $('#nav').innerHTML=out;
+  if(CUR)document.querySelectorAll('.srow').forEach(r=>r.classList.toggle('on',r.dataset.s===CUR));
+}
+async function boot(){
+  try{ window.VOCAB=(await (await fetch('/api/vocab')).json()).vocab||[]; }catch(e){ window.VOCAB=[]; }
+  SESS=(await (await fetch('/api/sessions')).json()).sessions;
+  drawNav();
+  // NAMED, so the list says what a session was about rather than only how big it was. A name is
+  // derived from the transcript: the operator's own recurring vocabulary, plus what was written.
+  fetch('/api/sessions?named=1').then(r=>r.json()).then(d=>{
+    // name_session UPDATES THE SESSION ROW IN PLACE, so its fields are top level rather than
+    // under a name object. Reading them at m.name.* returned undefined and the list stayed bare.
+    // name_session updates the session row in place, so its fields are top level rather than
+    // under a name object. Reading them at m.name.* returned undefined and the list stayed bare.
+    (d.sessions||[]).forEach(x=>{const c=SESS.find(y=>y.id===x.id); if(c)Object.assign(c,x);});
+    drawNav();
+  }).catch(()=>{});
+  analyse();                       // warm the pattern layer while he reads
+  if(SESS.length)open(SESS[0].id); // the newest session, on its digest
+}
+let VIEW='digest';
+async function open(id,view){
+  CUR=id; if(view)VIEW=view;
+  document.querySelectorAll('.srow').forEach(r=>r.classList.toggle('on',r.dataset.s===id));
+  if(!TCACHE[id])TCACHE[id]=(await (await fetch('/api/turns?id='+encodeURIComponent(id))).json()).turns;
+  TURNS=TCACHE[id];
+  setView(); render();
+}
+function setView(){$('#vDigest').classList.toggle('on',VIEW==='digest');
+  $('#vFull').classList.toggle('on',VIEW==='full');}
+$('#vDigest').onclick=()=>{VIEW='digest';setView();render();};
+$('#vFull').onclick=()=>{VIEW='full';setView();render();};
+
+// THE DIGEST. He reads a finding, twenty tool calls carry him past it, and it is gone; scrolling
+// back costs minutes and usually fails, so a thing that was written down is lost anyway. This is
+// the page that stops that.
+//
+// EVERY LINE ON IT IS QUOTED FROM THE TRANSCRIPT OR IS A FILE PATH. Nothing here is a summary. A
+// summary would have to be written by a model that was not in the session and it would read
+// exactly as plausibly whether or not it was true, which is the one failure this app cannot
+// afford. What is checkable: which files were written, which sentences carry correction language,
+// which carry deferral language, and the clock.
+async function digest(id){
+  if(!DCACHE[id])DCACHE[id]=await (await fetch('/api/digest?id='+encodeURIComponent(id))).json();
+  const d=DCACHE[id]; if(d.error)return '<div class="empty">'+esc(d.error)+'</div>';
+  const sec=(lbl,rows,none)=>`<div class="dsec"><div class="lbl2">${lbl}</div>`+
+    (rows.length?rows:`<div class="dnone">${none}</div>`)+'</div>';
+  const lines=a=>a.map(x=>`<div class="dln" data-jump="${x.n}">${esc(x.text)}<small>${x.ts||''}</small></div>`).join('');
+  const hrs=d.clock.mins>=90?(d.clock.mins/60).toFixed(1)+' hours':d.clock.mins+' minutes';
+  return `<div class="dg">
+    <h2>${esc(d.title)}</h2>
+    <div class="clock">${hrs} &middot; ${d.clock.turns} turns &middot; ${d.clock.prompts} of them yours
+      &middot; ${d.wrote} writes &middot; ${d.searched} web searches</div>
+    ${sec('Recorded, the writes meant to outlive the session',
+       d.durable.map(f=>`<div class="dfile"><b>${esc(f.path.replace(/^\/home\/sphinxy\//,''))}</b>${f.n>1?' &times;'+f.n:''}</div>`).join(''),
+       'Nothing durable was written. Everything here dies with the transcript.')}
+    ${sec('Findings', lines(d.findings), 'No sentence in this session stated a result.')}
+    ${sec('Corrections, where something was found wrong', lines(d.corrections),
+       'Nothing was corrected. That is not the same as nothing being wrong.')}
+    ${sec('Left undone', lines(d.deferred), 'Nothing was deferred in writing.')}
+    ${d.rederived.length?sec('Searched the web for what was already on disk',
+       d.rederived.map(r=>`<div class="dfile">${esc(r)}</div>`).join(''),''):''}
+    ${sec('Your questions, latest last', lines(d.asks), 'You asked nothing with a question mark.')}
+    ${sec('Everything written', d.built.map(f=>`<div class="dfile">${esc(f.path.replace(/^\/home\/sphinxy\//,''))}${f.n>1?' &times;'+f.n:''}</div>`).join(''),
+       'No files.')}
+  </div>`;
+}
+async function render(){
+  if(VIEW==='digest'&&CUR&&!$('#q').value.trim()){
+    $('#meta').textContent=`${TURNS.length} turns \u00b7 ${TURNS.filter(t=>t.prompt).length} prompts`;
+    $('#body').innerHTML='<div class="empty">Reading it.</div>';
+    $('#body').innerHTML=await digest(CUR); $('#body').scrollTop=0; return;
+  }
+  let rows=TURNS.filter(t=>!ONLY||t.prompt);
+  // COLLAPSE RUNS OF PURE APPARATUS. A turn with no text and only a tool call is not reading
+  // matter, and twenty of them in a row is what made the page look like a log. A run becomes one
+  // quiet line saying how many; the detail is still one click away because nothing is thrown out.
+  const packed=[];
+  for(const t of rows){
+    const bare = !t.text && t.tools.length;
+    const last = packed[packed.length-1];
+    if(bare && last && last.run){ last.n2++; last.tools=last.tools.concat(t.tools); continue; }
+    if(bare){ packed.push({run:true,n:t.n,n2:1,tools:t.tools.slice(),ts:t.ts}); continue; }
+    packed.push(t);
+  }
+  rows=packed;
+  $('#meta').textContent=`${TURNS.length} turns · ${TURNS.filter(t=>t.prompt).length} prompts`;
+  $('#body').innerHTML=summary()+rows.map(t=>t.run?`
+    <div class="turn run" id="t${t.n}">
+      <details class="tools" ${TOOLS?'open':''}>
+        <summary>${t.n2} apparatus ${t.n2===1?'step':'steps'}${t.ts?' &middot; '+t.ts.slice(11,16):''}</summary>
+        ${t.tools.map(x=>`<div class="tool">${esc((x.name?x.name+' ':'')+x.body)}</div>`).join('')}
+      </details></div>`:`
+    <div class="turn ${t.prompt?'user':'assistant'}" id="t${t.n}">
+      <div class="who">${t.prompt?'You':(t.role==='user'?'apparatus':'Claude')}
+        <span>${t.ts?t.ts.slice(11,16):''}</span>
+        <span class="q" data-q="${t.n}">queue this</span></div>
+      <div class="txt">${md(t.text||'')}</div>
+      ${t.tools.length?`<details class="tools" ${TOOLS?'open':''}>
+        <summary>${t.tools.length} tool ${t.tools.length===1?'call':'calls'}</summary>
+        ${t.tools.map(x=>`<div class="tool">${esc((x.name?x.name+' ':'')+x.body)}</div>`).join('')}
+      </details>`:''}
+    </div>`).join('')||'<div class="empty">Nothing here.</div>';
+  // the outline: his prompts, in order, always visible however far down the body is
+  $('#side').innerHTML='<div class="lbl">Your prompts</div>'+TURNS.filter(t=>t.prompt).map(t=>
+    `<div class="orow" data-go="${t.n}">${esc(t.text.slice(0,110))}</div>`).join('');
+}
+document.addEventListener('click',async e=>{
+  const s=e.target.closest('[data-s]'); if(s)return open(s.dataset.s);
+  const g=e.target.closest('[data-go]');
+  if(g){const el=document.getElementById('t'+g.dataset.go);
+    if(el)el.scrollIntoView({behavior:'smooth',block:'start'});
+    document.querySelectorAll('.orow').forEach(x=>x.classList.toggle('here',x===g));return;}
+  const q=e.target.closest('[data-q]');
+  if(q){const t=TURNS.find(x=>x.n==q.dataset.q);
+    await fetch('/api/queue',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({text:t.text})});
+    q.textContent='queued'; setTimeout(()=>q.textContent='queue this',1600);
+    loadQueue(); return;}
+  const h=e.target.closest('[data-hit]');
+  if(h){const [sid,n]=h.dataset.hit.split('|'); popClose(); await goto(sid,+n); return;}
+  // A HIT INSIDE THE SESSION YOU ARE READING. This was broken and the reason is worth keeping:
+  // the click handler looked for the turn element by id, but at that moment the page was showing
+  // the search results, so the element did not exist and the click silently did nothing. A jump
+  // has to RESTORE the view it is jumping into before it can scroll.
+  const j=e.target.closest('[data-jump]');
+  if(j){popClose(); await goto(CUR,+j.dataset.jump); return;}
+  const a=e.target.closest('[data-act]');
+  if(a){const [t,v]=a.dataset.act.split('|');
+    if(t==='search'){SCOPE='all';$('#scopeAll').classList.add('on');$('#scopeSess').classList.remove('on');
+      $('#q').value=v;$('#q').focus();$('#q').dispatchEvent(new Event('input'));}
+    else{await goto(v,null);} return;}
+});
+// ONE PLACE THAT KNOWS HOW TO LAND ON A TURN.
+async function goto(sid,n){
+  if(sid!==CUR)await open(sid,'full'); else if(VIEW!=='full'){VIEW='full';setView();render();}
+  if(n==null)return;
+  requestAnimationFrame(()=>{const el=document.getElementById('t'+n);
+    if(!el)return;
+    el.scrollIntoView({block:'center'});
+    el.style.transition='background 900ms'; el.style.background='rgba(255,255,255,.09)';
+    setTimeout(()=>el.style.background='',950);});
+}
+let qh, POPPED=[];
+// FAST BY CONSTRUCTION. Every session's turns are cached after one fetch, the pattern layer is
+// fetched once at boot while you are reading, and session-scoped search runs in the browser
+// against turns already in memory. The only call that ever waits on the disk is the first open
+// of a session you have not looked at yet.
+const TCACHE={}, DCACHE={};
+function popPlace(){
+  const r=$('#q').getBoundingClientRect(), p=$('#pop');
+  p.style.left=r.left+'px'; p.style.top=(r.bottom+7)+'px';
+  p.style.width=Math.max(r.width, Math.min(620, innerWidth-r.left-18))+'px';
+}
+function popClose(){document.body.classList.remove('popping');}
+function popOpen(html){popPlace();$('#pop').innerHTML=html;document.body.classList.add('popping');}
+addEventListener('resize',()=>{if(document.body.classList.contains('popping'))popPlace();});
+$('#q').addEventListener('input',()=>{clearTimeout(qh);qh=setTimeout(async()=>{
+  const v=$('#q').value.trim();
+  if(v.length<3){popClose();return;}
+  const n=v.toLowerCase();
+  // SEARCHING THE SESSION YOU ARE IN is a different job from searching the archive, and it is the
+  // one you want most: find the four places a subject came up in THIS conversation, in order,
+  // without leaving it. Done in the browser against turns already loaded, so it is instant.
+  if(SCOPE==='session'){
+    const hits=TURNS.filter(t=>t.text.toLowerCase().includes(n));
+    POPPED=hits.map(t=>t.n);
+    popOpen(`<div class="phead"><span>${hits.length} in this session</span><span>enter opens the first</span></div>`+
+      (hits.map(t=>{const i=t.text.toLowerCase().indexOf(n);
+        return `<div class="hit" data-jump="${t.n}"><b>${t.prompt?'You':'Claude'}</b>
+          ${t.ts?'&middot; '+t.ts.slice(11,16):''}<br>${mark(t.text.slice(Math.max(0,i-90),i+200),v)}</div>`;
+      }).join('')||'<div class="empty" style="padding:24px">Not in this session.</div>'));
+    return;
+  }
+  const d=await (await fetch('/api/search?q='+encodeURIComponent(v))).json();
+  POPPED=[];
+  popOpen(`<div class="phead"><span>${d.hits.length} across every session</span><span>click opens it there</span></div>`+
+    (d.hits.map(h=>`<div class="hit" data-hit="${h.session}|${h.n}">
+      <b>${h.prompt?'You':'Claude'}</b> &middot; ${when(h.mtime)}<br>${mark(h.snippet,v)}</div>`).join('')
+     ||'<div class="empty" style="padding:24px">Nowhere.</div>'));
+},220);});
+function mark(t,q){const e=esc(t);
+  try{return e.replace(new RegExp('('+q.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+')','ig'),'<b>$1</b>');}
+  catch(_){return e;}}
+
+let ANA=null,ORPH=null,ASKS=null;
+async function analyse(){ if(!ANA)ANA=await (await fetch('/api/analyse')).json(); return ANA; }
+async function orphans(){ if(!ORPH||ORPH.counting)ORPH=await (await fetch('/api/orphans')).json(); return ORPH; }
+async function unanswered(){ if(!ASKS||ASKS.counting)ASKS=await (await fetch('/api/unanswered')).json(); return ASKS; }
+const sect=(h,p)=>`<div class="sect"><h3>${h}</h3><p>${p}</p></div>`;
+const card=(head,detail,act,label)=>`<div class="card">
+  <div><div class="h">${head}</div><div class="d">${detail}</div></div>
+  <div class="go" data-act="${act}">${label}</div></div>`;
+
+const fold=(t,note,inner)=>`<details class="fold"><summary><span>${t}</span></summary>
+  <div>${note?`<div class="note" style="margin:0 0 14px">${note}</div>`:''}${inner}</div></details>`;
+$('#overview').onclick=async e=>{
+  document.querySelectorAll('.srow').forEach(r=>r.classList.remove('on'));
+  CUR=null; $('#meta').textContent=''; popClose();
+  $('#body').innerHTML='<div class="empty">Counting.</div>';
+  const d=await analyse(), T=d.totals;
+  const S=d.sessions.slice().reverse(), W=880, H=88, step=W/S.length, bw=Math.max(2,step-2);
+  const mx=Math.max(...S.map(x=>x.turns))||1, mw=Math.max(...S.map(x=>x.wrote))||1;
+  const strip=`<svg id="strip" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
+    <line x1="0" y1="${H-.5}" x2="${W}" y2="${H-.5}"/>`+
+    S.map((x,k)=>{const X=k*step, h=(x.turns/mx)*(H-10), wh=(x.wrote/mw)*(H-10)*0.55;
+      return `<rect class="t" x="${X.toFixed(1)}" y="${(H-h).toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}"/>`
+        +(x.wrote?`<rect class="w" x="${X.toFixed(1)}" y="${(H-wh).toFixed(1)}" width="${bw.toFixed(1)}" height="${wh.toFixed(1)}"/>`:'')
+        +(x.rederived.length?`<rect class="hit" x="${X.toFixed(1)}" y="0" width="${bw.toFixed(1)}" height="2"/>`:'')
+        +`<rect class="pick" x="${X.toFixed(1)}" y="0" width="${bw.toFixed(1)}" height="${H}" data-act="open|${x.id}"><title>${esc(x.title)} \u00b7 ${x.turns} turns \u00b7 ${x.wrote} writes</title></rect>`;
+    }).join('')+'</svg>';
+  const N=d.nodes.slice(0,30), R=248, CX=300, CY=300, pos={};
+  N.forEach((n,i)=>{const a=(i/N.length)*Math.PI*2-Math.PI/2;
+    pos[n.id]={x:CX+R*Math.cos(a),y:CY+R*Math.sin(a),a};});
+  const max=Math.max(...N.map(n=>n.n))||1, emax=Math.max(...d.edges.map(x=>x.n))||1;
+  const map=`<svg id="map" width="600" height="600" viewBox="0 0 600 600">
+    ${d.edges.filter(e=>pos[e.a]&&pos[e.b]).map(e=>
+      `<line class="${e.n>emax*0.55?'hot':''}" x1="${pos[e.a].x}" y1="${pos[e.a].y}"
+        x2="${pos[e.b].x}" y2="${pos[e.b].y}" stroke-width="${(e.n/emax*2.2).toFixed(2)}"/>`).join('')}
+    ${N.map(n=>{const p=pos[n.id],r=4+(n.n/max)*11,flip=Math.cos(p.a)<0;
+      return `<g data-node="${n.id}"><circle cx="${p.x}" cy="${p.y}" r="${r.toFixed(1)}"/>
+        <text x="${p.x+(flip?-(r+6):(r+6))}" y="${p.y+3.5}"
+          text-anchor="${flip?'end':'start'}">${n.id}</text></g>`;}).join('')}</svg>`;
+
+  // FIVE ROWS, NOT TWENTY-TWO. A page of insights is a page nobody acts on: the top of it is
+  // where the acting happens, and everything below the fold is reference. The rest is still here,
+  // one click away, which is the density rule rather than a cut.
+  const top=d.insights.slice(0,5), rest=d.insights.slice(5);
+  $('#body').innerHTML=`<div class="wrap">
+    <div class="tot">
+      <span><b>${T.sessions}</b><span>sessions</span></span>
+      <span><b>${(T.turns/1000).toFixed(0)}k</b><span>turns</span></span>
+      <span><b>${T.wrote.toLocaleString()}</b><span>files written</span></span>
+      <span><b>${T.searched}</b><span>web searches</span></span>
+      <span><b>${T.rederived}</b><span>of them looked up what was already on disk</span></span>
+    </div>
+    <div id="live"></div>
+    ${sect('What keeps happening','Across every session, not this one.')}
+    ${top.map(x=>card(esc(x.head),esc(x.detail),x.act.t+'|'+esc(x.act.v),
+        x.act.t==='search'?'Find every mention':'Open that session')).join('')}
+    ${rest.length?fold(rest.length+' more of the same','',rest.map(x=>card(esc(x.head),esc(x.detail),
+        x.act.t+'|'+esc(x.act.v),x.act.t==='search'?'Find every mention':'Open that session')).join('')):''}
+    ${fold('Sessions over time',
+      'Height is turns, the bright overlay is what reached the disk, the tick on top means that session searched the web for something already written down. Oldest left, click a bar to open it.',
+      strip+`<div class="key"><span>Turns</span><span>Files written</span><span>Re-derived</span></div>`)}
+    ${fold('Subjects, and which of them keep arriving together',
+      'Node size is how many sessions carried it. Position is frequency order round the circle, so it is the same picture every time and you can point at it twice. Click a node to search it.',
+      map)}
+    ${fold('Loops, subjects you came back to across separate sessions','',
+      '<div class="loops">'+d.loops.map(l=>`<div class="loop"><span>${l.subject}</span>
+        <span class="bar" style="width:${Math.round(l.sessions/d.loops[0].sessions*100)}%"></span>
+        <span class="n">${l.sessions}</span></div>`).join('')+'</div>')}
+  </div>`;
+  $('#body').scrollTop=0;
+
+  // The two measurements that read the disk arrive when they arrive. Nothing moves when they
+  // land: they fill a block that is already reserved above the fold.
+  const [o,a]=await Promise.all([orphans(),unanswered()]);
+  let live='';
+  if(a.rows&&a.rows.length){
+    live+=sect('Questions the session never came back to',`${a.total} of them.`)
+      +a.rows.slice(0,4).map(r=>card(esc(r.text),
+        'Only '+Math.round(r.covered*100)+'% of what you asked about was mentioned again'+
+        (r.tail?', and you asked it near the end.':'.'),
+        'open|'+r.session,'Open where you asked')).join('')
+      +(a.rows.length>4?fold((a.rows.length-4)+' more unanswered','',
+        a.rows.slice(4,40).map(r=>card(esc(r.text),
+          Math.round(r.covered*100)+'% came back','open|'+r.session,'Open')).join('')):'');
+  }
+  if(o.rows&&o.counts&&o.counts.never){
+    const nv=o.rows.filter(x=>x.used===0);
+    live+=sect('Built and never used again',
+      `${o.counts.never} of ${o.counts.total}. A skill counts as used only when it was invoked, never when merely listed.`)
+      +nv.slice(0,4).map(x=>card(`${esc(x.name)} <em>${x.kind}</em>`,
+        x.born?('written '+when(x.born)+', untouched since'):'never named in any session',
+        'search|'+esc(x.name),'Find every mention')).join('')
+      +(nv.length>4?fold((nv.length-4)+' more built and unused','',
+        nv.slice(4).map(x=>card(`${esc(x.name)} <em>${x.kind}</em>`,
+          x.born?('written '+when(x.born)):'never named','search|'+esc(x.name),'Find')).join('')):'');
+  }
+  const L=$('#live'); if(L)L.innerHTML=live;
+};
+document.addEventListener('click',e=>{const n=e.target.closest('[data-node]');
+  if(n){SCOPE='all';$('#scopeAll').classList.add('on');$('#scopeSess').classList.remove('on');$('#q').value=n.dataset.node;$('#q').focus();$('#q').dispatchEvent(new Event('input'));}});
+$('#scopeSess').onclick=e=>{SCOPE='session';e.target.classList.add('on');
+  $('#scopeAll').classList.remove('on');$('#q').dispatchEvent(new Event('input'));};
+$('#scopeAll').onclick=e=>{SCOPE='all';e.target.classList.add('on');
+  $('#scopeSess').classList.remove('on');$('#q').dispatchEvent(new Event('input'));};
+$('#promptsOnly').onclick=e=>{ONLY=!ONLY;e.target.classList.toggle('on',ONLY);render();};
+$('#tools').onclick=e=>{TOOLS=!TOOLS;e.target.classList.toggle('on',TOOLS);render();};
+$('#copyQ').onclick=async()=>{const d=await (await fetch('/api/queue')).json();
+  navigator.clipboard.writeText(d.queue.trim());
+  $('#copyQ').textContent='copied'; setTimeout(()=>$('#copyQ').textContent='Copy queue',1500);};
+async function loadQueue(){const d=await (await fetch('/api/queue')).json();
+  const q=d.queue.trim();
+  const box=document.getElementById('qbox')||(()=>{const x=document.createElement('div');
+    x.id='qbox';$('#side').appendChild(x);return x;})();
+  box.textContent=q?('Queued:\n'+q):'';}
+// ---- FIND IN SESSION -------------------------------------------------------------------
+let FI=[],FAT=-1;
+function findClear(){
+  document.querySelectorAll('#body mark').forEach(m=>{
+    const p=m.parentNode; p.replaceChild(document.createTextNode(m.textContent),m); p.normalize();});
+  FI=[];FAT=-1;$('#findn').textContent='';
+}
+function findRun(){
+  findClear();
+  const q=$('#findq').value.trim();
+  if(q.length<2)return;
+  const rx=new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'gi');
+  // walk text nodes so the markup is never broken, and skip nodes already inside a mark
+  const w=document.createTreeWalker($('#body'),NodeFilter.SHOW_TEXT,{acceptNode:n=>
+    (n.nodeValue&&n.nodeValue.trim()&&n.parentNode.nodeName!=='MARK')
+      ?NodeFilter.FILTER_ACCEPT:NodeFilter.FILTER_REJECT});
+  const nodes=[];let n;while((n=w.nextNode()))nodes.push(n);
+  for(const node of nodes){
+    const t=node.nodeValue; rx.lastIndex=0;
+    if(!rx.test(t))continue;
+    rx.lastIndex=0;
+    const frag=document.createDocumentFragment();let last=0,m;
+    while((m=rx.exec(t))){
+      frag.appendChild(document.createTextNode(t.slice(last,m.index)));
+      const mk=document.createElement('mark');mk.textContent=m[0];frag.appendChild(mk);
+      FI.push(mk);last=m.index+m[0].length;
+      if(m[0].length===0)rx.lastIndex++;
+    }
+    frag.appendChild(document.createTextNode(t.slice(last)));
+    node.parentNode.replaceChild(frag,node);
+  }
+  $('#findn').textContent=FI.length?('1 of '+FI.length):'none';
+  if(FI.length){FAT=0;findGo(0);}
+}
+function findGo(i){
+  if(!FI.length)return;
+  FI.forEach(m=>m.classList.remove('here'));
+  FAT=(i+FI.length)%FI.length;
+  const m=FI[FAT];m.classList.add('here');
+  // a match inside a folded tool block is unreachable unless the block opens
+  const d=m.closest('details'); if(d&&!d.open)d.open=true;
+  m.scrollIntoView({block:'center',behavior:'smooth'});
+  $('#findn').textContent=(FAT+1)+' of '+FI.length;
+}
+function findOpen(){document.body.classList.add('finding');$('#findq').focus();$('#findq').select();}
+function findClose(){document.body.classList.remove('finding');findClear();}
+let fh;
+$('#findq').addEventListener('input',()=>{clearTimeout(fh);fh=setTimeout(findRun,220);});
+$('#findq').addEventListener('keydown',e=>{
+  if(e.key==='Enter'){e.preventDefault();findGo(FAT+(e.shiftKey?-1:1));}
+  if(e.key==='Escape'){e.preventDefault();findClose();}});
+$('#findnext').onclick=()=>findGo(FAT+1);
+$('#findprev').onclick=()=>findGo(FAT-1);
+$('#findx').onclick=findClose;
+
+document.addEventListener('keydown',e=>{
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='f'){e.preventDefault();findOpen();return;}
+  if(e.key==='/'&&document.activeElement!==$('#q')&&document.activeElement!==$('#findq')){
+    e.preventDefault();$('#q').focus();}
+  if(e.key==='Escape'){
+    if(document.body.classList.contains('finding')){findClose();return;}
+    if(document.body.classList.contains('popping')){popClose();$('#q').blur();return;}
+    $('#q').value='';render();}});
+// ENTER IN THE SEARCH BOX OPENS THE FIRST HIT, because the commonest thing you want after a
+// search is the first place it happened, and reaching for the mouse to get there is the cost.
+$('#q').addEventListener('keydown',e=>{
+  if(e.key==='Enter'){const f=$('#pop').querySelector('[data-jump],[data-hit]');
+    if(f){e.preventDefault();f.click();}}
+  if(e.key==='Escape'){popClose();$('#q').blur();}});
+document.addEventListener('click',e=>{
+  if(!e.target.closest('#pop')&&e.target!==$('#q'))popClose();});
+boot();
+</script>
