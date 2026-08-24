@@ -204,6 +204,7 @@ body.popping #pop{display:block}
     <button class="act" id="vFull" style="border:none">Full</button>
   </div>
   <div style="flex:1"></div>
+  <span id="live-dot" title="Live" style="display:none;color:var(--muted);font-size:10px;white-space:nowrap">live</span>
   <span id="meta" style="color:var(--muter);font-size:11px;white-space:nowrap"></span>
   <button class="act" id="overview">Overview</button>
   <button class="act" id="copyQ">Copy queue</button>
@@ -645,5 +646,35 @@ $('#q').addEventListener('keydown',e=>{
   if(e.key==='Escape'){popClose();$('#q').blur();}});
 document.addEventListener('click',e=>{
   if(!e.target.closest('#pop')&&e.target!==$('#q'))popClose();});
+// LIVE. The transcript being read is the file the CLI is still writing, so a turn should arrive
+// while he is looking at it. Two rules keep it from being annoying:
+//
+//   NOTHING MOVES UNDER HIM. If he is reading the live session and is not at the bottom, the new
+//   turns are rendered and the scroll position is restored exactly. A reader that jumps to the
+//   end every time the agent speaks is unusable for the thing this app exists for, which is
+//   reading five pages back while work continues.
+//
+//   THE PATTERN LAYER IS LEFT ALONE. It costs eighty seconds to rebuild, so it is not touched on
+//   every turn. It refreshes when he opens Overview, and its cache key notices the change.
+let LIVE=null, LIVE_ID=null;
+function liveStart(){
+  try{ LIVE=new EventSource('/api/live'); }catch(e){ return; }
+  LIVE.onmessage=async ev=>{
+    let d; try{ d=JSON.parse(ev.data); }catch(e){ return; }
+    LIVE_ID=d.id;
+    const dot=$('#live-dot'); if(dot)dot.style.display=(CUR===d.id)?'':'none';
+    // The newest session's parse is invalidated by its own size, so drop only that one.
+    Object.keys(TCACHE).forEach(k=>{ if(k===d.id) delete TCACHE[k]; });
+    if(CUR!==d.id) return;
+    const body=$('#body'), keep=body.scrollTop;
+    const atEnd = body.scrollHeight - keep - body.clientHeight < 80;
+    TURNS=TCACHE[d.id]=(await (await fetch('/api/turns?id='+encodeURIComponent(d.id))).json()).turns;
+    if(VIEW==='digest'){ delete DCACHE[d.id]; }
+    await render();
+    body.scrollTop = atEnd ? body.scrollHeight : keep;
+  };
+  LIVE.onerror=()=>{ const dot=$('#live-dot'); if(dot)dot.style.display='none'; };
+}
+liveStart();
 boot();
 </script>

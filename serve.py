@@ -790,6 +790,42 @@ class H(http.server.SimpleHTTPRequestHandler):
                            "skills": sum(1 for x in rows if x["kind"] == "skill"),
                            "never_tools": sum(1 for x in never if x["kind"] == "tool"),
                            "never_skills": sum(1 for x in never if x["kind"] == "skill")}}))
+        if u.path == "/api/live":
+            # LIVE, WITHOUT A WEBSOCKET AND WITHOUT A POLL LOOP IN THE PAGE.
+            #
+            # The session being read here is the same file the CLI is appending to right now, so
+            # the reader should show a turn arriving while he is looking at it. Server-sent events
+            # are the right size for that: one long-lived GET, text over HTTP, automatic reconnect
+            # in the browser, and no second protocol to keep alive. A websocket would buy
+            # bidirectional traffic that nothing here needs.
+            #
+            # It sends the newest session's id and turn count whenever the file grows, plus a
+            # keepalive comment so an idle connection is not dropped by anything in between.
+            import time as _t
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream")
+            self.send_header("Cache-Control", "no-cache")
+            self.send_header("Connection", "keep-alive")
+            self.end_headers()
+            last = None
+            try:
+                while True:
+                    ss = sessions()
+                    if ss:
+                        top = ss[0]
+                        sig = (top["id"], int(top["mtime"]), top.get("bytes", 0))
+                        if sig != last:
+                            last = sig
+                            n = len(turns(top["path"]))
+                            self.wfile.write(("data: %s\n\n" % json.dumps(
+                                {"id": top["id"], "turns": n, "bytes": top.get("bytes", 0)}
+                            )).encode())
+                        else:
+                            self.wfile.write(b": keepalive\n\n")
+                        self.wfile.flush()
+                    _t.sleep(2.0)
+            except Exception:
+                return
         if u.path == "/api/deep":
             # The two corpora the live directory cannot see.
             nd = (q.get("q") or [""])[0].strip()
